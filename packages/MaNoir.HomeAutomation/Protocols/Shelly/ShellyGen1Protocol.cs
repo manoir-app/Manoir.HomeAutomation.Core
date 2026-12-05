@@ -96,16 +96,17 @@ public sealed class ShellyGen1Protocol
 
     public Task SetColorAsync(int index, bool? isOn, decimal? brightness, DeviceColor color, CancellationToken cancellationToken = default)
     {
-        if (color is not DeviceColor.Rgb rgb)
+        // A brightness change comes without a color: the device then keeps its current one.
+        if (color != null && color is not DeviceColor.Rgb)
             throw new ArgumentException("Shelly Gen1 color commands require an RGB color.", nameof(color));
 
-        List<string> parameters = new List<string>
+        List<string> parameters = [string.Concat("turn=", isOn.GetValueOrDefault(true) ? "on" : "off")];
+        if (color is DeviceColor.Rgb rgb)
         {
-            string.Concat("turn=", isOn.GetValueOrDefault(true) ? "on" : "off"),
-            string.Concat("red=", rgb.Red.ToString(CultureInfo.InvariantCulture)),
-            string.Concat("green=", rgb.Green.ToString(CultureInfo.InvariantCulture)),
-            string.Concat("blue=", rgb.Blue.ToString(CultureInfo.InvariantCulture))
-        };
+            parameters.Add(string.Concat("red=", rgb.Red.ToString(CultureInfo.InvariantCulture)));
+            parameters.Add(string.Concat("green=", rgb.Green.ToString(CultureInfo.InvariantCulture)));
+            parameters.Add(string.Concat("blue=", rgb.Blue.ToString(CultureInfo.InvariantCulture)));
+        }
         if (brightness.HasValue)
             parameters.Add(string.Concat("brightness=", brightness.Value.ToString("0.############################", CultureInfo.InvariantCulture)));
         return SendAsync(new Uri(_deviceAddress, string.Concat("color/", FormatIndex(index), "?", string.Join("&", parameters))), cancellationToken);

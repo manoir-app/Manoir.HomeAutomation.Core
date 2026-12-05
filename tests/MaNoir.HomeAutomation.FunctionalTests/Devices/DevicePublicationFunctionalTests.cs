@@ -55,9 +55,11 @@ public sealed class DevicePublicationFunctionalTests
 
         client.ApplicationMessageReceivedAsync += args =>
         {
-            if (args.ApplicationMessage.Topic == "manoir/mesh/home-automation/kitchen-light/Switch")
+            // The broker is shared by the test run and keeps retained values: an older "off" may arrive first.
+            string value = Encoding.UTF8.GetString(args.ApplicationMessage.Payload ?? Array.Empty<byte>());
+            if (args.ApplicationMessage.Topic == "manoir/mesh/home-automation/kitchen-light/Switch" && value == "on")
             {
-                receivedPayload.TrySetResult(Encoding.UTF8.GetString(args.ApplicationMessage.Payload ?? Array.Empty<byte>()));
+                receivedPayload.TrySetResult(value);
             }
 
             return Task.CompletedTask;

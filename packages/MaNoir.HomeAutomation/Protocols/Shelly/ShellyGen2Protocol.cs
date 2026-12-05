@@ -54,12 +54,36 @@ public sealed class ShellyGen2Protocol
         if (componentIndex < 0)
             throw new ArgumentOutOfRangeException(nameof(componentIndex));
 
-        string method = string.Concat(ToComponentName(componentType), ".Set");
         Dictionary<string, object> requestParameters = new Dictionary<string, object>(parameters ?? new Dictionary<string, object>())
         {
             ["id"] = componentIndex
         };
+        string method = string.Equals(componentType, "cover", StringComparison.OrdinalIgnoreCase)
+            ? ResolveCoverMethod(requestParameters)
+            : string.Concat(ToComponentName(componentType), ".Set");
         return CallAsync(method, requestParameters, cancellationToken);
+    }
+
+    /// <summary>
+    /// The Cover component has no Set method: each movement is its own RPC call.
+    /// </summary>
+    private static string ResolveCoverMethod(Dictionary<string, object> parameters)
+    {
+        if (parameters.ContainsKey("pos"))
+            return "Cover.GoToPosition";
+
+        if (parameters.Remove("command", out object command))
+        {
+            return command?.ToString()?.ToLowerInvariant() switch
+            {
+                "open" => "Cover.Open",
+                "close" => "Cover.Close",
+                "stop" => "Cover.Stop",
+                _ => throw new ArgumentException(string.Concat("Unsupported Shelly cover command: ", command), nameof(parameters))
+            };
+        }
+
+        throw new ArgumentException("A Shelly cover call needs a position or a command.", nameof(parameters));
     }
 
     public Task<JsonDocument> CallAsync(string method, object parameters, CancellationToken cancellationToken = default)

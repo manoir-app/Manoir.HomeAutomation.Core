@@ -305,7 +305,9 @@ public sealed class ShellyGen2Device : IDevice
 
     private static string GetElectricalKey(string componentType, int index)
     {
-        return string.Concat(componentType, ":", index.ToString(CultureInfo.InvariantCulture));
+        // em1 (power) and em1data (energy) describe the same meter channel: they share one element.
+        string channelType = string.Equals(componentType, "em1data", StringComparison.OrdinalIgnoreCase) ? "em1" : componentType;
+        return string.Concat(channelType, ":", index.ToString(CultureInfo.InvariantCulture));
     }
 
     private static void AddElectricalCapability(
