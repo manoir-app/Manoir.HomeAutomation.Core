@@ -1,15 +1,18 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useContext, useEffect, useState } from 'react';
 import type * as React from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, UNSAFE_NavigationContext, useLocation, useNavigate } from 'react-router-dom';
 import {
   Button,
   Card,
   DefaultAdminShell,
+  DomainSwitcher,
   InlineTabs,
   PageHeader,
+  SettingsDomainButton,
   SidebarNav,
   StatusPill,
+  useAdminNavigationDomains,
 } from '@manoir-app/core-admin-ui-kit';
 import { checkHomeAutomationHealth, getHomeAutomationServiceInfo } from './api';
 import { getRouterBasePath } from './runtimeConfig';
@@ -18,7 +21,10 @@ import { useShellPreferences } from './shellPreferences';
 import '@manoir-app/core-admin-ui-kit/styles.css';
 import './app.css';
 
-type PageId = 'overview' | 'rooms' | 'devices' | 'people' | 'scenes' | 'integrations' | 'automations' | 'dashboards' | 'entities' | 'logs' | 'settings';
+// The application domain these pages are declared in (HomeAutomationPluginDescriptorProvider).
+const HOME_AUTOMATION_DOMAIN_ID = 'home';
+
+type PageId ='overview' | 'rooms' | 'devices' | 'people' | 'scenes' | 'integrations' | 'automations' | 'dashboards' | 'entities' | 'logs' | 'settings';
 type SectionId = 'space' | 'configuration' | 'administration';
 
 const pages: Record<PageId, { path: string; title: string; description: string }> = {
@@ -103,6 +109,13 @@ function RoutedApp() {
   const location = useLocation();
   const navigate = useNavigate();
   const { theme, setTheme, sidebarCollapsed, setSidebarCollapsed } = useShellPreferences();
+  // The same domains and settings gear as the Core Admin UI, loaded from the Core with the shared session.
+  const { domains } = useAdminNavigationDomains();
+
+  const { basename } = useContext(UNSAFE_NavigationContext);
+
+  // Link targets must carry the router basename (the module's public prefix), or following them leaves the module.
+  const toHref = (path: string) => (basename === '/' ? path : `${basename.replace(/\/+$/, '')}${path}`);
 
   const navigateInternally = (path: string) => (event: React.MouseEvent<HTMLElement>) => {
     event.preventDefault();
@@ -117,7 +130,7 @@ function RoutedApp() {
       label: section.title,
       icon: <Icon kind={section.icon} />,
       active: section.id === activeSection?.id,
-      href: firstPath,
+      href: toHref(firstPath),
       onClick: navigateInternally(firstPath),
       align: section.align,
     };
@@ -157,8 +170,10 @@ function RoutedApp() {
       )}
       sidebarNavigation={<SidebarNav aria-label="Navigation principale" className="ha-sidebar-nav" collapsed={sidebarCollapsed} sections={sidebarSections} />}
       sidebarToggleLabel="Réduire ou agrandir le menu"
+      topBarActions={<SettingsDomainButton domains={domains} />}
       topBarBrand="MaNoir"
       topBarLogo="M"
+      topBarNavigation={<DomainSwitcher activeDomainId={HOME_AUTOMATION_DOMAIN_ID} domains={domains} />}
       userLabel="Administrateur"
       userValue="Michael"
     >
@@ -169,8 +184,8 @@ function RoutedApp() {
             items={activeSection.pages.map((id) => ({
               id,
               label: pages[id].title,
-              href: pages[id].path,
-              onSelect: () => navigate(pages[id].path),
+              href: toHref(pages[id].path),
+              onSelect: navigateInternally(pages[id].path),
             }))}
             onValueChange={() => {}}
             value={activeSection.pages.find((id) => pages[id].path === location.pathname) ?? ''}

@@ -2,6 +2,8 @@ apiVersion: manoir/v1
 kind: PluginManifest
 
 plugin:
+  pluginRoot: home-automation
+  pluginCategory: Core
   pluginId: home-automation
   repoUrl: https://github.com/manoir-app/Manoir.HomeAutomation.Core
   displayName: Home Automation
@@ -32,16 +34,77 @@ catalog:
       tags:
         - home-automation
       adminUi:
-        domain: Home Automation
+        domains:
+          - home
         accessZoneId: home-automation.admin-ui
         requiredAccessLevel: Read
         pages:
-          - category: Home Automation
+          - category: Space
             name: Overview
-            relativePath: /overview
+            relativePath: /space/overview
             labels:
               en: Overview
               fr-FR: Vue d'ensemble
+          - category: Space
+            name: Rooms
+            relativePath: /space/rooms
+            labels:
+              en: Zones and rooms
+              fr-FR: Zones et pièces
+          - category: Space
+            name: Devices
+            relativePath: /space/devices
+            labels:
+              en: Devices
+              fr-FR: Appareils
+          - category: Space
+            name: People
+            relativePath: /space/people
+            labels:
+              en: People
+              fr-FR: Personnes
+          - category: Space
+            name: Scenes
+            relativePath: /space/scenes
+            labels:
+              en: Scenes
+              fr-FR: Scènes
+          - category: Configuration
+            name: Integrations
+            relativePath: /configuration/integrations
+            labels:
+              en: Integrations
+              fr-FR: Intégrations
+          - category: Configuration
+            name: Automations
+            relativePath: /configuration/automations
+            labels:
+              en: Automations
+              fr-FR: Automatisations
+          - category: Configuration
+            name: Dashboards
+            relativePath: /configuration/dashboards
+            labels:
+              en: Dashboards
+              fr-FR: Dashboards
+          - category: Configuration
+            name: Entities
+            relativePath: /configuration/entities
+            labels:
+              en: Entities
+              fr-FR: Entités
+          - category: Administration
+            name: Logs
+            relativePath: /administration/logs
+            labels:
+              en: Logs
+              fr-FR: Journaux
+          - category: Administration
+            name: Settings
+            relativePath: /administration/settings
+            labels:
+              en: Settings
+              fr-FR: Réglages
 
 deployment:
   group: home-automation
