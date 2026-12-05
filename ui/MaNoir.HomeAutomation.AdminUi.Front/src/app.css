@@ -105,13 +105,3 @@ body {
   margin: 0;
   text-align: right;
 }
-
-.ha-domain-header {
-  border-bottom: 0;
-  padding: 0;
-  width: auto;
-}
-
-a.ha-icon-action {
-  text-decoration: none;
-}
