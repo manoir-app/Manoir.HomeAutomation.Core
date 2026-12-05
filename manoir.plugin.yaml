@@ -2,6 +2,8 @@ apiVersion: manoir/v1
 kind: PluginManifest
 
 plugin:
+  pluginRoot: home-automation
+  pluginCategory: Core
   pluginId: home-automation
   repoUrl: https://github.com/manoir-app/Manoir.HomeAutomation.Core
   displayName: Home Automation
