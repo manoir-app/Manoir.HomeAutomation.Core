@@ -46,7 +46,7 @@ public static class HomeAutomationPluginDescriptorProvider
                     Tags = ["home-automation"],
                     AdminUi = new AdminUiContributionDefinitionData()
                     {
-                        Domain = "Home Automation",
+                        Domains = ["home"],
                         AccessZoneId = "home-automation.admin-ui",
                         RequiredAccessLevel = AccessLevel.Read,
                         Pages =

@@ -32,7 +32,8 @@ catalog:
       tags:
         - home-automation
       adminUi:
-        domain: Home Automation
+        domains:
+          - home
         accessZoneId: home-automation.admin-ui
         requiredAccessLevel: Read
         pages:
