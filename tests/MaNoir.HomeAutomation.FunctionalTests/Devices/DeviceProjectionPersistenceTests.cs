@@ -208,7 +208,7 @@ public sealed class DeviceProjectionPersistenceTests
             }
         ]);
 
-        Zigbee2MqttRuntimeService service = new Zigbee2MqttRuntimeService(NullLogger<Zigbee2MqttRuntimeService>.Instance);
+        Zigbee2MqttRuntimeService service = CreateZigbee2MqttService();
         AddRuntimeDevice(service, "kitchen-light", """
         {
             "definition": { "exposes": [{ "property": "state" }, { "property": "brightness" }, { "property": "battery", "unit": "%" }, { "property": "linkquality" }, { "property": "temperature", "unit": "F" }, { "property": "humidity", "unit": "%" }, { "property": "pressure", "unit": "kPa" }, { "property": "occupancy" }, { "property": "contact" }, { "property": "water_leak" }, { "property": "smoke" }, { "property": "carbon_monoxide" }, { "property": "tamper" }, { "property": "vibration" }, { "property": "illuminance_lux", "unit": "lx" }, { "property": "co2", "unit": "ppm" }, { "property": "voc", "unit": "ppb" }, { "property": "pm25", "unit": "mg/m3" }, { "property": "pm10", "unit": "ug/m3" }, { "property": "soil_moisture", "unit": "%" }, { "property": "noise", "unit": "dB" }, { "property": "formaldehyde", "unit": "mg/m3" }, { "property": "power", "unit": "kW" }, { "property": "energy", "unit": "Wh" }] }
@@ -243,7 +243,18 @@ public sealed class DeviceProjectionPersistenceTests
                 }
                 """);
 
-        Device storedDevice = await deviceLogic.GetByIdAsync("kitchen-light-managed");
+        // The state is persisted from the registry's state change event, one value after the other, so it lands asynchronously.
+        string[] expectedDataNames =
+        [
+            "Switch", "Brightness", "Battery", "Temperature", "Pressure", "Occupancy", "Contact", "WaterLeak", "Smoke",
+            "CarbonMonoxide", "Tamper", "Vibration", "CO2", "VOC", "PM2.5", "PM10", "SoilMoisture", "Noise", "Formaldehyde",
+            "Illuminance", "Power", "Energy"
+        ];
+        Device storedDevice = await WaitForDeviceAsync(
+            deviceLogic,
+            "kitchen-light-managed",
+            device => expectedDataNames.All(name => device.Datas.Exists(data => data.Name == name))
+                && device.Datas.Find(data => data.Name == "Switch")?.Value == "on");
 
         Assert.IsNotNull(storedDevice);
         Assert.AreEqual("online", storedDevice.MainStatusInfo);
@@ -319,7 +330,7 @@ public sealed class DeviceProjectionPersistenceTests
             }
         ]);
 
-        Zigbee2MqttRuntimeService service = new Zigbee2MqttRuntimeService(NullLogger<Zigbee2MqttRuntimeService>.Instance);
+        Zigbee2MqttRuntimeService service = CreateZigbee2MqttService();
         AddRuntimeDevice(service, "kitchen-light", """
         {
             "definition": { "exposes": [{ "property": "state" }, { "property": "brightness" }] }
@@ -377,7 +388,7 @@ public sealed class DeviceProjectionPersistenceTests
         using ISyncSubscription subscription = connection.SubscribeSync(DeviceActionTriggeredMessage.DeviceActionTriggered);
         connection.Flush();
 
-        Zigbee2MqttRuntimeService service = new Zigbee2MqttRuntimeService(NullLogger<Zigbee2MqttRuntimeService>.Instance);
+        Zigbee2MqttRuntimeService service = CreateZigbee2MqttService();
         AddRuntimeDevice(service, "living-room-dial", """
         {
             "definition": { "exposes": [{ "property": "action", "values": ["rotate_left"] }] }
@@ -429,7 +440,7 @@ public sealed class DeviceProjectionPersistenceTests
             }
         ]);
 
-        Zigbee2MqttRuntimeService service = new Zigbee2MqttRuntimeService(NullLogger<Zigbee2MqttRuntimeService>.Instance);
+        Zigbee2MqttRuntimeService service = CreateZigbee2MqttService();
         AddRuntimeDevice(service, "hall-sensor", """
         {
             "definition": { "exposes": [{ "property": "temperature" }] }
@@ -660,9 +671,9 @@ public sealed class DeviceProjectionPersistenceTests
         Assert.AreEqual(42M, intensityCapability.IntensityPercent);
 
         await colorCapability.SetColorAsync(new DeviceColor.Rgb(1, 2, 3));
-        Assert.AreEqual("http://192.168.1.16/color/0?red=1&green=2&blue=3&turn=on", commandHandler.RequestUris.Last().AbsoluteUri);
+        AssertShellyCommand("http://192.168.1.16/color/0?red=1&green=2&blue=3&turn=on", commandHandler.RequestUris.Last());
         await intensityCapability.SetIntensityAsync(37.5M);
-        Assert.AreEqual("http://192.168.1.16/color/0?brightness=37.5&turn=on", commandHandler.RequestUris.Last().AbsoluteUri);
+        AssertShellyCommand("http://192.168.1.16/color/0?brightness=37.5&turn=on", commandHandler.RequestUris.Last());
     }
 
     [TestMethod]
@@ -746,7 +757,13 @@ public sealed class DeviceProjectionPersistenceTests
         using ProcessEnvironmentVariableScope mongoScope = new ProcessEnvironmentVariableScope("MONGODB_CONNECTIONSTRING", mongoHost.ConnectionString);
         DiscoveredDeviceLogic.EnableDiscoveryMode();
 
-        ShellyGen1RuntimeService service = new ShellyGen1RuntimeService(NullLogger<ShellyGen1RuntimeService>.Instance);
+        // A roller announce makes Sarah read the roller status from the device itself.
+        ShellyApiHandler deviceHandler = new ShellyApiHandler(request =>
+            request.RequestUri.PathAndQuery == "/roller/0"
+                ? "{\"state\":\"stop\",\"current_pos\":0,\"calibrating\":false,\"positioning\":true}"
+                : "{}");
+        using HttpClient deviceHttpClient = new HttpClient(deviceHandler);
+        ShellyGen1RuntimeService service = new ShellyGen1RuntimeService(NullLogger<ShellyGen1RuntimeService>.Instance, deviceHttpClient);
         await service.HandleMessageAsync("shellies/announce", "{\"id\":\"shellyswitch25-a1b2c3\",\"model\":\"SHSW-25\",\"mode\":\"roller\",\"ip\":\"192.168.1.10\"}");
 
         DiscoveredDevice discovered = (await new DiscoveredDeviceLogic().GetForAgentAsync("sarah")).Single();
@@ -1244,6 +1261,24 @@ public sealed class DeviceProjectionPersistenceTests
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(content) };
     }
 
+    // Shelly Gen1 takes query parameters in any order: compare the address and the parameter set.
+    private static void AssertShellyCommand(string expected, Uri actual)
+    {
+        Uri expectedUri = new Uri(expected);
+        Assert.AreEqual(expectedUri.GetLeftPart(UriPartial.Path), actual.GetLeftPart(UriPartial.Path));
+        CollectionAssert.AreEquivalent(
+            expectedUri.Query.TrimStart('?').Split('&'),
+            actual.Query.TrimStart('?').Split('&'));
+    }
+
+    // Composed as in Sarah's host: device state is persisted by SarahDeviceService, which listens to the shared registry.
+    private static Zigbee2MqttRuntimeService CreateZigbee2MqttService()
+    {
+        RuntimeDeviceRegistry registry = new RuntimeDeviceRegistry();
+        SarahDeviceService deviceService = new SarahDeviceService(NullLogger<SarahDeviceService>.Instance, registry);
+        return new Zigbee2MqttRuntimeService(NullLogger<Zigbee2MqttRuntimeService>.Instance, deviceService, registry);
+    }
+
     private static void AddRuntimeDevice(Zigbee2MqttRuntimeService service, string deviceId, string discoveryJson)
     {
         using JsonDocument discovery = JsonDocument.Parse(discoveryJson);
@@ -1294,7 +1329,9 @@ public sealed class DeviceProjectionPersistenceTests
                 using ProcessEnvironmentVariableScope mongoScope = new ProcessEnvironmentVariableScope("MONGODB_CONNECTIONSTRING", mongoHost.ConnectionString);
                 DiscoveredDeviceLogic.EnableDiscoveryMode();
 
-                Zigbee2MqttRuntimeService service = new Zigbee2MqttRuntimeService(NullLogger<Zigbee2MqttRuntimeService>.Instance);
+                // Discovered devices need the MQTT protocol, which the service creates when it starts.
+                using Zigbee2MqttRuntimeService service = CreateZigbee2MqttService();
+                await service.StartAsync(CancellationToken.None);
                 await service.HandleMessageAsync("zigbee2mqtt/bridge/devices", """
                 [
                     { "friendly_name": "Coordinator", "type": "Coordinator" },
@@ -1547,6 +1584,24 @@ public sealed class DeviceProjectionPersistenceTests
         CollectionAssert.Contains(projectedTablet.Roles, "domain:home-automation");
         CollectionAssert.Contains(projectedTablet.Roles, "display:notification");
         CollectionAssert.DoesNotContain(projectedTablet.Roles, "display:informative");
+    }
+
+    private static async Task<Device> WaitForDeviceAsync(DeviceLogic deviceLogic, string deviceId, Func<Device, bool> isExpected)
+    {
+        using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        Device storedDevice = null;
+
+        while (!timeout.IsCancellationRequested)
+        {
+            storedDevice = await deviceLogic.GetByIdAsync(deviceId);
+            if (storedDevice != null && isExpected(storedDevice))
+                return storedDevice;
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100));
+        }
+
+        // Returned as is so that the assertions show what is missing.
+        return storedDevice;
     }
 
     private static async Task<Device> WaitForDeviceStateAsync(DeviceLogic deviceLogic, string deviceId, string expectedSwitchState)

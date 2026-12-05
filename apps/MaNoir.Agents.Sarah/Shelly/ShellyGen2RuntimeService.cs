@@ -306,47 +306,6 @@ public sealed class ShellyGen2RuntimeService : BackgroundService
         }
     }
 
-    private async Task SetComponentStateAsync(
-        Uri deviceAddress,
-        string componentType,
-        int componentIndex,
-        IReadOnlyDictionary<string, object> command,
-        CancellationToken cancellationToken)
-    {
-        Dictionary<string, object> parameters = new(command);
-        string method;
-        if (componentType.Equals("cover", StringComparison.OrdinalIgnoreCase)
-            && parameters.TryGetValue("command", out object commandValue))
-        {
-            method = string.Concat("Cover.", commandValue.ToString() switch
-            {
-                "open" => "Open",
-                "close" => "Close",
-                "stop" => "Stop",
-                _ => throw new ArgumentException("Unsupported Shelly cover command.", nameof(command))
-            });
-            parameters.Remove("command");
-        }
-        else if (componentType.Equals("cover", StringComparison.OrdinalIgnoreCase)
-                 && parameters.ContainsKey("pos"))
-        {
-            method = "Cover.GoToPosition";
-        }
-        else
-        {
-            method = string.Concat(componentType.Equals("rgb", StringComparison.OrdinalIgnoreCase)
-                ? "RGB"
-                : string.Concat(char.ToUpperInvariant(componentType[0]), componentType.Substring(1)), ".Set");
-        }
-
-        parameters["id"] = componentIndex;
-        using JsonDocument ignored = await CallRpcAsync(
-            deviceAddress,
-            method,
-            parameters,
-            cancellationToken);
-    }
-
     private static async Task HandleSwitchStatusAsync(DeviceLogic deviceLogic, Device device, int switchIndex, string payload, CancellationToken cancellationToken)
     {
         try
