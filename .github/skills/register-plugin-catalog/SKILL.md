@@ -143,7 +143,7 @@ PluginDescriptor descriptor = new PluginDescriptor()
 			Label = "Weather admin",
 			AdminUi = new AdminUiContributionDefinitionData()
 			{
-				Domain = "Weather",
+				Domains = ["home"],
 				AccessZoneId = "weather.forecast",
 				RequiredAccessLevel = AccessLevel.Read
 			}

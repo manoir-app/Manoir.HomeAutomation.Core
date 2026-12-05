@@ -46,26 +46,43 @@ public static class HomeAutomationPluginDescriptorProvider
                     Tags = ["home-automation"],
                     AdminUi = new AdminUiContributionDefinitionData()
                     {
-                        Domain = "Home Automation",
+                        Domains = ["home"],
                         AccessZoneId = "home-automation.admin-ui",
                         RequiredAccessLevel = AccessLevel.Read,
                         Pages =
                         [
-                            new AdminUiPageDefinition()
-                            {
-                                Category = "Home Automation",
-                                Name = "Overview",
-                                RelativePath = "/overview",
-                                Labels = new Dictionary<string, string>()
-                                {
-                                    ["en"] = "Overview",
-                                    ["fr-FR"] = "Vue d'ensemble"
-                                }
-                            }
+                            // Paths are the Front's routes, relative to the module: the Core navigation adds the deployment prefix.
+                            Page("Space", "Overview", "/space/overview", "gauge", "Overview", "Vue d'ensemble"),
+                            Page("Space", "Rooms", "/space/rooms", "map-pin", "Zones and rooms", "Zones et pièces"),
+                            Page("Space", "Devices", "/space/devices", "plug", "Devices", "Appareils"),
+                            Page("Space", "People", "/space/people", "users", "People", "Personnes"),
+                            Page("Space", "Scenes", "/space/scenes", "grid", "Scenes", "Scènes"),
+                            Page("Configuration", "Integrations", "/configuration/integrations", "puzzle", "Integrations", "Intégrations"),
+                            Page("Configuration", "Automations", "/configuration/automations", "pulse", "Automations", "Automatisations"),
+                            Page("Configuration", "Dashboards", "/configuration/dashboards", "monitor", "Dashboards", "Dashboards"),
+                            Page("Configuration", "Entities", "/configuration/entities", "package", "Entities", "Entités"),
+                            Page("Administration", "Logs", "/administration/logs", "file-text", "Logs", "Journaux"),
+                            Page("Administration", "Settings", "/administration/settings", "sliders", "Settings", "Réglages"),
                         ]
                     }
                 }
             ],
+        };
+    }
+
+    private static AdminUiPageDefinition Page(string category, string name, string relativePath, string icon, string labelEn, string labelFr)
+    {
+        return new AdminUiPageDefinition()
+        {
+            Category = category,
+            Name = name,
+            Icon = icon,
+            RelativePath = relativePath,
+            Labels = new Dictionary<string, string>()
+            {
+                ["en"] = labelEn,
+                ["fr-FR"] = labelFr
+            }
         };
     }
 }
