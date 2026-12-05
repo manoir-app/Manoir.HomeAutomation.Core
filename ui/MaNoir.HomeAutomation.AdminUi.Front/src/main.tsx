@@ -1,7 +1,7 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useContext, useEffect, useState } from 'react';
 import type * as React from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, UNSAFE_NavigationContext, useLocation, useNavigate } from 'react-router-dom';
 import {
   Button,
   Card,
@@ -112,6 +112,11 @@ function RoutedApp() {
   // The same domains and settings gear as the Core Admin UI, loaded from the Core with the shared session.
   const { domains } = useAdminNavigationDomains();
 
+  const { basename } = useContext(UNSAFE_NavigationContext);
+
+  // Link targets must carry the router basename (the module's public prefix), or following them leaves the module.
+  const toHref = (path: string) => (basename === '/' ? path : `${basename.replace(/\/+$/, '')}${path}`);
+
   const navigateInternally = (path: string) => (event: React.MouseEvent<HTMLElement>) => {
     event.preventDefault();
     navigate(path);
@@ -125,7 +130,7 @@ function RoutedApp() {
       label: section.title,
       icon: <Icon kind={section.icon} />,
       active: section.id === activeSection?.id,
-      href: firstPath,
+      href: toHref(firstPath),
       onClick: navigateInternally(firstPath),
       align: section.align,
     };
@@ -179,8 +184,8 @@ function RoutedApp() {
             items={activeSection.pages.map((id) => ({
               id,
               label: pages[id].title,
-              href: pages[id].path,
-              onSelect: () => navigate(pages[id].path),
+              href: toHref(pages[id].path),
+              onSelect: navigateInternally(pages[id].path),
             }))}
             onValueChange={() => {}}
             value={activeSection.pages.find((id) => pages[id].path === location.pathname) ?? ''}
