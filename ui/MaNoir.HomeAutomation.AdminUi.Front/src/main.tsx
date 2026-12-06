@@ -12,6 +12,8 @@ import {
   SettingsDomainButton,
   SidebarNav,
   StatusPill,
+  buildDomainSectionNavigation,
+  useAdminNavigationDomain,
   useAdminNavigationDomains,
 } from '@manoir-app/core-admin-ui-kit';
 import { checkHomeAutomationHealth, getHomeAutomationServiceInfo } from './api';
@@ -23,6 +25,10 @@ import './app.css';
 
 // The application domain these pages are declared in (HomeAutomationPluginDescriptorProvider).
 const HOME_AUTOMATION_DOMAIN_ID = 'home';
+
+// Icons of the sections this module knows; sections published by other modules of the domain get a generic one.
+const sectionIcons: Record<string, IconKind> = { space: 'grid', configuration: 'sliders', administration: 'server', inventory: 'grid', stock: 'package', possessions: 'tag', organisation: 'layers' };
+const endSectionIds = new Set(['administration']);
 
 type PageId ='overview' | 'rooms' | 'devices' | 'people' | 'scenes' | 'integrations' | 'automations' | 'dashboards' | 'entities' | 'logs' | 'settings';
 type SectionId = 'space' | 'configuration' | 'administration';
@@ -122,23 +128,43 @@ function RoutedApp() {
     navigate(path);
   };
 
-  const activeSection = sections.find((section) => section.pages.some((id) => pages[id].path === location.pathname));
-  const entries = sections.map((section) => {
-    const firstPath = pages[section.pages[0]].path;
-    return {
-      id: section.id,
-      label: section.title,
-      icon: <Icon kind={section.icon} />,
-      active: section.id === activeSection?.id,
-      href: toHref(firstPath),
-      onClick: navigateInternally(firstPath),
-      align: section.align,
-    };
+  // The menu is the one of the domain, shared with the other modules; the local sections only stand in when the Core is unreachable.
+  const domainMenu = useAdminNavigationDomain(HOME_AUTOMATION_DOMAIN_ID);
+  const domainNavigation = buildDomainSectionNavigation(domainMenu.sections, {
+    currentPath: toHref(location.pathname),
+    modulePathPrefix: basename === '/' ? '' : basename,
+    navigate,
+    iconFor: (section) => <Icon kind={sectionIcons[section.id] ?? 'layers'} />,
   });
+  const useDomainMenu = domainNavigation.entries.length > 0;
+
+  const activeSection = sections.find((section) => section.pages.some((id) => pages[id].path === location.pathname));
+  const entries = useDomainMenu
+    ? domainNavigation.entries.map((entry) => ({ ...entry, align: endSectionIds.has(entry.id) ? ('end' as const) : undefined }))
+    : sections.map((section) => {
+        const firstPath = pages[section.pages[0]].path;
+        return {
+          id: section.id,
+          label: section.title,
+          icon: <Icon kind={section.icon} />,
+          active: section.id === activeSection?.id,
+          href: toHref(firstPath),
+          onClick: navigateInternally(firstPath),
+          align: section.align,
+        };
+      });
   const sidebarSections = [
     { id: 'sections', items: entries.filter((entry) => entry.align !== 'end') },
     { id: 'sections-end', align: 'end' as const, items: entries.filter((entry) => entry.align === 'end') },
   ].filter((section) => section.items.length > 0);
+  const tabs = useDomainMenu
+    ? domainNavigation.tabs.map((tab) => ({ id: tab.id, label: tab.label, href: tab.href, onSelect: tab.onClick }))
+    : (activeSection?.pages.length ?? 0) > 1
+      ? activeSection!.pages.map((id) => ({ id, label: pages[id].title, href: toHref(pages[id].path), onSelect: navigateInternally(pages[id].path) }))
+      : [];
+  const activeTabId = useDomainMenu
+    ? domainNavigation.tabs.find((tab) => tab.active)?.id ?? ''
+    : activeSection?.pages.find((id) => pages[id].path === location.pathname) ?? '';
 
   return (
     <DefaultAdminShell
@@ -177,18 +203,13 @@ function RoutedApp() {
       userLabel="Administrateur"
       userValue="Michael"
     >
-      {activeSection && activeSection.pages.length > 1 ? (
+      {tabs.length > 1 ? (
         <div className="ha-section-tabs">
           <InlineTabs
-            aria-label={activeSection.title}
-            items={activeSection.pages.map((id) => ({
-              id,
-              label: pages[id].title,
-              href: toHref(pages[id].path),
-              onSelect: navigateInternally(pages[id].path),
-            }))}
+            aria-label="Sections"
+            items={tabs}
             onValueChange={() => {}}
-            value={activeSection.pages.find((id) => pages[id].path === location.pathname) ?? ''}
+            value={activeTabId}
             variant="pill"
           />
         </div>
