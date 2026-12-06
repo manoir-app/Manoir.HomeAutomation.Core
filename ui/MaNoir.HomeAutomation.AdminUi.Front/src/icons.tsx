@@ -12,6 +12,9 @@ const glyphs = {
   grid: <><rect height="5.5" rx="1.6" width="5.5" x="3" y="3" /><rect height="5.5" rx="1.6" width="5.5" x="11.5" y="3" /><rect height="5.5" rx="1.6" width="5.5" x="3" y="11.5" /><rect height="5.5" rx="1.6" width="5.5" x="11.5" y="11.5" /></>,
   sliders: <path d="M3 6h8M15 6h2M3 14h2M9 14h8M11 4v4M7 12v4" />,
   server: <><rect height="5" rx="1.6" width="14" x="3" y="3.5" /><rect height="5" rx="1.6" width="14" x="3" y="11.5" /><path d="M6 6h.01M6 14h.01" /></>,
+  package: <><path d="m10 2.5 6.5 3.5v8L10 17.5 3.5 14V6L10 2.5Z" /><path d="m3.5 6 6.5 3.5L16.5 6M10 9.5v8" /></>,
+  tag: <><path d="M3 3h6.5l7.5 7.5-6.5 6.5L3 9.5V3Z" /><circle cx="6.5" cy="6.5" r="1.2" /></>,
+  layers: <><path d="m10 3 7 3.5-7 3.5-7-3.5L10 3Z" /><path d="m3 10 7 3.5 7-3.5M3 13.5 10 17l7-3.5" /></>,
 } satisfies Record<string, React.ReactNode>;
 
 export type IconKind = keyof typeof glyphs;
